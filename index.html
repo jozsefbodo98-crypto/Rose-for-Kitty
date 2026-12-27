@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BODÓ KITTY'S DIGITAL ROSE</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+    color: #f4eef2;
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", "Liberation Mono", "DejaVu Sans Mono", Menlo, monospace;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+    background: #000000;
+  }
+
+  #stage.dragging {
+    cursor: grabbing;
+  }
+
+  .hud-top {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    left: 16px;
+    right: 16px;
+    z-index: 4;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
+  }
+
+  .title {
+    font-size: clamp(13px, 3.6vw, 17px);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #ffe4ef;
+    text-shadow: 0 0 18px rgba(255, 72, 142, 0.52);
+    line-height: 1.2;
+  }
+
+  .subtitle {
+    font-size: clamp(10px, 2.5vw, 12px);
+    letter-spacing: 0.08em;
+    color: rgba(255, 186, 214, 0.72);
+    line-height: 1.2;
+  }
+
+  .hint {
+    margin-top: 2px;
+    font-size: clamp(9.5px, 2.3vw, 11px);
+    letter-spacing: 0.04em;
+    color: rgba(206, 214, 224, 0.54);
+    line-height: 1.25;
+  }
+
+  .code-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    background: rgba(6, 7, 10, 0.94);
+    border-top: 1px solid rgba(255, 116, 170, 0.2);
+    padding-bottom: env(safe-area-inset-bottom);
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(12, 14, 20, 0.88);
+    font-size: clamp(9.5px, 2.4vw, 11.5px);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .panel-path {
+    color: #96a2b2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panel-path .fn-name {
+    color: #ff9ec4;
+    font-weight: 700;
+  }
+
+  .panel-path .fn-name.green {
+    color: #7bf0a2;
+  }
+
+  .panel-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #d6dde6;
+    font-size: clamp(9px, 2.2vw, 11px);
+    flex-shrink: 0;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff629f;
+    box-shadow: 0 0 8px #ff629f;
+    display: inline-block;
+  }
+
+  .status-dot.green {
+    background: #53e284;
+    box-shadow: 0 0 8px #53e284;
+  }
+
+  .code-body {
+    padding: 6px 0;
+    overflow: hidden;
+    font-size: clamp(9.2px, 2.32vw, 11.5px);
+    line-height: 1.46;
+  }
+
+  .code-line {
+    display: flex;
+    align-items: center;
+    padding: 0 12px 0 8px;
+    white-space: pre;
+    overflow: hidden;
+    border-left: 2px solid transparent;
+    color: #98a4b5;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .code-line.active {
+    background: rgba(255, 92, 156, 0.12);
+    border-left-color: #ff629f;
+    color: #f8e8f0;
+  }
+
+  .code-line.active.green {
+    background: rgba(74, 224, 128, 0.11);
+    border-left-color: #4ee080;
+    color: #e6ffef;
+  }
+
+  .ln {
+    display: inline-block;
+    width: 22px;
+    margin-right: 8px;
+    text-align: right;
+    color: #475161;
+    flex-shrink: 0;
+  }
+
+  .code-line.active .ln {
+    color: #ff8fba;
+  }
+
+  .code-line.active.green .ln {
+    color: #7bf0a2;
+  }
+
+  .tok-kw { color: #d39bff; }
+  .tok-fn { color: #79d2ff; }
+  .tok-num { color: #ffbe7a; }
+  .tok-cm { color: #5c6778; font-style: italic; }
+  .tok-st { color: #8be8a4; }
+  .tok-op { color: #ff89b8; }
+
+  .panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(10, 12, 16, 0.92);
+    font-size: clamp(9px, 2.2vw, 11px);
+    color: #9ca8b8;
+    white-space: nowrap;
+  }
+
+  .frame-readout {
+    color: #e2d4dc;
+    flex-shrink: 0;
+  }
+
+  .progress-wrap {
+    flex: 1 1 auto;
+    height: 4px;
+    min-width: 48px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3bd671 0%, #e03276 48%, #ff9ec4 100%);
+    transition: none;
+  }
+
+  .glyph-readout {
+    color: #ffbdd7;
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  @media (min-width: 760px) {
+    .hud-top {
+      top: 18px;
+      left: 24px;
+      right: 24px;
+    }
+    .code-panel {
+      left: 50%;
+      right: auto;
+      width: min(740px, 100%);
+      transform: translateX(-50%);
+      border-left: 1px solid rgba(255, 116, 170, 0.16);
+      border-right: 1px solid rgba(255, 116, 170, 0.16);
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+    }
+    .panel-header, .panel-footer {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    .code-line {
+      padding-left: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<header class="hud-top" id="hudTop">
+  <div class="title">BODÓ KITTY'S DIGITAL ROSE</div>
+  <div class="subtitle">Reality generated by code.</div>
+  <div class="hint">Húzd a forgatáshoz · Koppints az újranyíláshoz</div>
+</header>
+
+<section class="code-panel" id="codePanel" aria-label="Render status">
+  <div class="panel-header">
+    <span class="panel-path">episodes/rose.py &gt; <span class="fn-name green" id="fnLabel">grow_stem()</span></span>
+    <span class="panel-stage"><span class="status-dot green" id="statusDot"></span><span id="stageLabel">growing stem</span></span>
+  </div>
+  <div class="code-body" id="codeBody"></div>
+  <div class="panel-footer">
+    <span class="frame-readout" id="frameReadout">frame 000/450</span>
+    <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+    <span class="glyph-readout" id="glyphReadout">0 glyphs</span>
+  </div>
+</section>
+
+<script>
+(() => {
+  "use strict";
+
+  const NAME_TEXT = "BODÓ KITTY ";
+  const GLYPH_SEQ = Array.from(NAME_TEXT).filter((ch) => ch !== " ");
+  const UNIQUE_CHARS = [];
+  const CHAR_TO_ID = new Map();
+  for (const ch of GLYPH_SEQ) {
+    if (!CHAR_TO_ID.has(ch)) {
+      CHAR_TO_ID.set(ch, UNIQUE_CHARS.length);
+      UNIQUE_CHARS.push(ch);
+    }
+  }
+
+  const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+  const CYCLE_SECONDS = 14.0;
+  const TOTAL_FRAMES = 450;
+  const AUTO_ROTATE_DELAY = 2.5;
+  const AUTO_ROTATE_SPEED = 0.24;
+  const PITCH_MIN = -0.34;
+  const PITCH_MAX = 1.38;
+  const BUCKETS = 1024;
+  const Z_MIN = -4.0;
+  const Z_MAX = 4.0;
+  const INV_Z_SPAN = (BUCKETS - 1) / (Z_MAX - Z_MIN);
+  const CAM_DIST = 6.9;
+
+  // Palette definitions: rose (0..35), green (36..55), thorn (56..63)
+  const ROSE_BASE = 0;
+  const ROSE_COUNT = 36;
+  const GREEN_BASE = 36;
+  const GREEN_COUNT = 20;
+  const THORN_BASE = 56;
+  const THORN_COUNT = 8;
+  const TOTAL_RAMPS = ROSE_COUNT + GREEN_COUNT + THORN_COUNT;
+
+  const CODE_LINES = [
+    { ln: 12, id: 0, green: true,  html: '<span class="tok-kw">def</span> <span class="tok-fn">grow_stem</span>(t):  <span class="tok-cm"># curved cane + thorns</span>' },
+    { ln: 24, id: 1, green: true,  html: '<span class="tok-kw">def</span> <span class="tok-fn">grow_leaves</span>(p): <span class="tok-cm"># compound leaflets + sepals</span>' },
+    { ln: 38, id: 2, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">grow_petals</span>(k, s, v): <span class="tok-cm"># golden spiral cup</span>' },
+    { ln: 53, id: 3, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">place_letters</span>(seq): <span class="tok-st">"BODÓ KITTY "</span> <span class="tok-cm"># no gaps</span>' },
+    { ln: 67, id: 4, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">cast_shadows</span>(n, ao): <span class="tok-cm"># velvet magenta depth</span>' },
+    { ln: 81, id: 5, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">bloom</span>(p): <span class="tok-cm"># inner swirl to curled outer lip</span>' },
+    { ln: 94, id: 6, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">draw_letters</span>(zbuf): <span class="tok-cm"># depth sort + drift</span>' },
+    { ln: 108, id: 7, green: false, html: '<span class="tok-kw">def</span> <span class="tok-fn">composite</span>(glow): <span class="tok-cm"># crisp glyphs + soft halo</span>' }
+  ];
+
+  const STAGES = [
+    { end: 0.135, id: 0, fn: "grow_stem()",     label: "growing stem",       green: true },
+    { end: 0.275, id: 1, fn: "grow_leaves()",   label: "growing leaves",     green: true },
+    { end: 0.405, id: 2, fn: "grow_petals()",   label: "forming rosebud",    green: false },
+    { end: 0.495, id: 3, fn: "place_letters()", label: "typesetting spiral", green: false },
+    { end: 0.565, id: 4, fn: "cast_shadows()",  label: "casting shadows",    green: false },
+    { end: 0.785, id: 5, fn: "bloom()",         label: "blooming layers",    green: false },
+    { end: 0.905, id: 6, fn: "draw_letters()",  label: "releasing glyphs",   green: false },
+    { end: 1.010, id: 7, fn: "composite()",     label: "rendering complete", green: false }
+  ];
+
+  const codeBody = document.getElementById("codeBody");
+  const codeLineEls = CODE_LINES.map((item) => {
+    const div = document.createElement("div");
+    div.className = "code-line";
+    div.innerHTML = `<span class="ln">${item.ln}</span><span>${item.html}</span>`;
+    codeBody.appendChild(div);
+    return div;
+  });
+
+  const fnLabel = document.getElementById("fnLabel");
+  const statusDot = document.getElementById("statusDot");
+  const stageLabel = document.getElementById("stageLabel");
+  const frameReadout = document.getElementById("frameReadout");
+  const progressFill = document.getElementById("progressFill");
+  const glyphReadout = document.getElementById("glyphReadout");
+  const hudTop = document.getElementById("hudTop");
+  const codePanel = document.getElementById("codePanel");
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  const glowCanvas = document.createElement("canvas");
+  const glowCtx = glowCanvas.getContext("2d");
+
+  const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (edge0, edge1, x) => {
+    const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const safePow = (x, p) => (x <= 0 ? 0 : Math.pow(x, p));
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function interpStops(stops, t) {
+    const c = clamp(t, 0, 1);
+    const n = stops.length - 1;
+    const f = c * n;
+    const i = Math.min(n - 1, f | 0);
+    const u = f - i;
+    const a = stops[i];
+    const b = stops[i + 1];
+    return [
+      Math.round(lerp(a[0], b[0], u)),
+      Math.round(lerp(a[1], b[1], u)),
+      Math.round(lerp(a[2], b[2], u))
+    ];
+  }
+
+  // Crisp offscreen glyph atlas with deeper magenta-pink highlights (no white washout)
+  const CELL_W = 42;
+  const CELL_H = 52;
+  const atlas = document.createElement("canvas");
+  atlas.width = UNIQUE_CHARS.length * CELL_W;
+  atlas.height = TOTAL_RAMPS * CELL_H;
+
+  (function buildAtlas() {
+    const actx = atlas.getContext("2d");
+    actx.clearRect(0, 0, atlas.width, atlas.height);
+    actx.font = '700 34px ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", "Liberation Mono", "DejaVu Sans Mono", Menlo, monospace';
+    actx.textAlign = "center";
+    actx.textBaseline = "alphabetic";
+
+    const roseStops = [
+      [24, 2, 10],
+      [58, 5, 22],
+      [102, 10, 42],
+      [148, 16, 64],
+      [190, 24, 88],
+      [220, 38, 112],
+      [238, 64, 136],
+      [248, 96, 160],
+      [254, 134, 184],
+      [255, 172, 206]
+    ];
+
+    const greenStops = [
+      [6, 24, 12],
+      [13, 54, 27],
+      [22, 92, 46],
+      [34, 138, 68],
+      [54, 188, 98],
+      [96, 226, 138],
+      [168, 252, 198],
+      [224, 255, 236]
+    ];
+
+    const thornStops = [
+      [18, 32, 18],
+      [42, 66, 38],
+      [82, 86, 56],
+      [134, 88, 82],
+      [178, 120, 114],
+      [216, 168, 158]
+    ];
+
+    const drawRow = (rowIdx, rgb) => {
+      actx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+      const y = rowIdx * CELL_H + 41;
+      for (let c = 0; c < UNIQUE_CHARS.length; c++) {
+        actx.fillText(UNIQUE_CHARS[c], c * CELL_W + CELL_W * 0.5, y);
+      }
+    };
+
+    for (let i = 0; i < ROSE_COUNT; i++) {
+      drawRow(ROSE_BASE + i, interpStops(roseStops, i / (ROSE_COUNT - 1)));
+    }
+    for (let i = 0; i < GREEN_COUNT; i++) {
+      drawRow(GREEN_BASE + i, interpStops(greenStops, i / (GREEN_COUNT - 1)));
+    }
+    for (let i = 0; i < THORN_COUNT; i++) {
+      drawRow(THORN_BASE + i, interpStops(thornStops, i / (THORN_COUNT - 1)));
+    }
+  })();
+
+  function stemX(y, sway) {
+    const h = smooth(-2.15, 0.05, y);
+    return 0.145 * Math.sin(1.18 * y + 0.4) + 0.032 * (y + 1.05) + sway * h * h;
+  }
+
+  function stemZ(y, sway) {
+    const h = smooth(-2.15, 0.05, y);
+    return 0.055 * Math.cos(1.25 * y - 0.15) - 0.045 + sway * 0.35 * h * h;
+  }
+
+  function stemRadius(y) {
+    const baseTaper = 0.049 - 0.011 * smooth(-2.15, -0.32, y);
+    const hip = 0.088 * Math.exp(-Math.pow((y + 0.055) / 0.125, 2));
+    const neck = 0.022 * smooth(-0.26, 0.03, y);
+    return baseTaper + hip + neck;
+  }
+
+  const PETAL_COUNT = 50;
+  const PROF_NV = 15;
+  const PROF_NS = 7;
+
+  let totalGlyphs = 0;
+  let seqCursor = 0;
+  const nextCharId = () => {
+    const ch = GLYPH_SEQ[seqCursor % GLYPH_SEQ.length];
+    seqCursor++;
+    return CHAR_TO_ID.get(ch);
+  };
+
+  let gPart, gChar, gU, gV, gS, gSub, gSeed, gR0, gTheta, gH, gNx0, gNy0, gNz0, gAux1, gAux2;
+  let petalMeta = [];
+  let leafMeta = [];
+  let sepalMeta = [];
+  let thornMeta = [];
+  let particleCount = 0;
+  let pHomeIdx, pSeed, pSpeed, pRadius, pChar;
+
+  let bX, bY, bZ, bPal, bAlpha, bSize, bGlow;
+  let bucketCounts = new Int32Array(BUCKETS);
+  let bucketOffsets = new Int32Array(BUCKETS);
+  let bucketCursor = new Int32Array(BUCKETS);
+  let drawOrder;
+  let activeCount = 0;
+
+  const pR = new Float32Array(PROF_NS * PROF_NV);
+  const pY = new Float32Array(PROF_NS * PROF_NV);
+  const pAz = new Float32Array(PROF_NS * PROF_NV);
+  const pPx = new Float32Array(PROF_NS * PROF_NV);
+  const pPy = new Float32Array(PROF_NS * PROF_NV);
+  const pPz = new Float32Array(PROF_NS * PROF_NV);
+
+  function buildRoseGeometry(targetBudget) {
+    const rng = mulberry32(20261227);
+    seqCursor = 0;
+
+    const scale = clamp(targetBudget / 12800, 0.64, 1.12);
+    const sqrtS = Math.sqrt(scale);
+
+    const list = [];
+    const pushGlyph = (part, u, v, s, sub, r0, theta, h, nx0, ny0, nz0, aux1, aux2) => {
+      list.push({
+        part,
+        charId: nextCharId(),
+        u, v, s, sub,
+        seed: rng(),
+        r0, theta, h,
+        nx0, ny0, nz0,
+        aux1, aux2
+      });
+    };
+
+    // 1. STEM + RECEPTACLE
+    const stemRows = Math.max(52, Math.round(74 * sqrtS));
+    const yBottom = -2.14;
+    const yTop = 0.035;
+    for (let r = 0; r < stemRows; r++) {
+      const t = r / (stemRows - 1);
+      const y = lerp(yBottom, yTop, t);
+      const rad = stemRadius(y);
+      const cols = Math.max(8, Math.round((rad * 2 * Math.PI) / (0.041 / sqrtS)));
+      const rowPhase = (r & 1) * (Math.PI / cols);
+      for (let c = 0; c < cols; c++) {
+        const theta = (c / cols) * Math.PI * 2 + rowPhase;
+        const nx = Math.cos(theta);
+        const nz = Math.sin(theta);
+        const ny = (y > -0.22 && y < -0.04) ? -0.25 : 0.0;
+        pushGlyph(0, t, 0, 0, 0, rad, theta, y, nx, ny, nz, 0, 0);
+      }
+    }
+
+    // 2. THORNS
+    thornMeta = [
+      { y: -0.44, theta: 0.14,  len: 0.175, baseH: 0.088, halfW: 0.032 },
+      { y: -0.76, theta: 3.05,  len: 0.195, baseH: 0.095, halfW: 0.035 },
+      { y: -1.10, theta: -0.62, len: 0.185, baseH: 0.092, halfW: 0.033 },
+      { y: -1.46, theta: 2.38,  len: 0.180, baseH: 0.088, halfW: 0.032 },
+      { y: -1.80, theta: -0.18, len: 0.165, baseH: 0.082, halfW: 0.030 }
+    ];
+    for (let ti = 0; ti < thornMeta.length; ti++) {
+      const th = thornMeta[ti];
+      const rows = Math.max(5, Math.round(6 * sqrtS));
+      for (let r = 0; r < rows; r++) {
+        const u = r / (rows - 1);
+        const cols = Math.max(1, Math.round(lerp(5, 1, u) * sqrtS));
+        for (let c = 0; c < cols; c++) {
+          const s = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
+          pushGlyph(1, u, 0, s, ti, th.len, th.theta, th.y, 0, 0.25, 0, th.baseH, th.halfW);
+        }
+      }
+    }
+
+    // 3. SEPALS
+    sepalMeta = [];
+    for (let i = 0; i < 5; i++) {
+      const az = (i / 5) * Math.PI * 2 + 0.36 + (rng() - 0.5) * 0.18;
+      const len = 0.72 + rng() * 0.18;
+      const maxW = 0.135 + rng() * 0.025;
+      const openTilt = 1.54 + rng() * 0.26;
+      const curl = 0.48 + rng() * 0.20;
+      sepalMeta.push({ az, len, maxW, openTilt, curl, seed: rng() });
+
+      const rows = Math.max(12, Math.round(16 * sqrtS));
+      for (let r = 0; r < rows; r++) {
+        const v = (r + 0.2) / rows;
+        const wFactor = safePow(Math.sin(Math.PI * safePow(v, 0.56)), 0.72) * (1 - 0.22 * v);
+        const cols = Math.max(1, Math.round(Math.max(0.03, maxW * 2 * wFactor) / (0.041 / sqrtS)));
+        for (let c = 0; c < cols; c++) {
+          const s = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
+          pushGlyph(2, v, v, s, i, len, az, -0.015, 0, 0, 0, maxW, wFactor);
+        }
+      }
+    }
+
+    // 4. COMPOUND ROSE LEAVES
+    leafMeta = [
+      {
+        yAttach: -0.78,
+        az: Math.PI + 0.16,
+        branchLen: 1.24,
+        archUp: 0.34,
+        droop: 0.38,
+        delay: 0.0,
+        leaflets: [
+          { t: 0.33, side: -1, yaw: 1.04, stalk: 0.12, len: 0.44, maxW: 0.21, pitch: 0.22, roll: -0.14 },
+          { t: 0.33, side:  1, yaw: 1.00, stalk: 0.12, len: 0.42, maxW: 0.20, pitch: 0.18, roll:  0.14 },
+          { t: 0.64, side: -1, yaw: 0.90, stalk: 0.11, len: 0.56, maxW: 0.26, pitch: 0.28, roll: -0.12 },
+          { t: 0.64, side:  1, yaw: 0.88, stalk: 0.11, len: 0.54, maxW: 0.25, pitch: 0.24, roll:  0.12 },
+          { t: 1.00, side:  0, yaw: 0.00, stalk: 0.10, len: 0.72, maxW: 0.32, pitch: 0.38, roll:  0.00 }
+        ]
+      },
+      {
+        yAttach: -1.16,
+        az: -0.20,
+        branchLen: 1.18,
+        archUp: 0.32,
+        droop: 0.36,
+        delay: 0.14,
+        leaflets: [
+          { t: 0.34, side: -1, yaw: 1.02, stalk: 0.12, len: 0.41, maxW: 0.20, pitch: 0.22, roll: -0.14 },
+          { t: 0.34, side:  1, yaw: 1.04, stalk: 0.12, len: 0.43, maxW: 0.20, pitch: 0.18, roll:  0.14 },
+          { t: 0.65, side: -1, yaw: 0.88, stalk: 0.11, len: 0.53, maxW: 0.25, pitch: 0.27, roll: -0.12 },
+          { t: 0.65, side:  1, yaw: 0.92, stalk: 0.11, len: 0.55, maxW: 0.26, pitch: 0.24, roll:  0.12 },
+          { t: 1.00, side:  0, yaw: 0.00, stalk: 0.10, len: 0.69, maxW: 0.31, pitch: 0.36, roll:  0.00 }
+        ]
+      },
+      {
+        yAttach: -1.52,
+        az: Math.PI * 0.62,
+        branchLen: 0.98,
+        archUp: 0.26,
+        droop: 0.34,
+        delay: 0.26,
+        leaflets: [
+          { t: 0.54, side: -1, yaw: 0.96, stalk: 0.11, len: 0.46, maxW: 0.22, pitch: 0.24, roll: -0.12 },
+          { t: 0.54, side:  1, yaw: 0.96, stalk: 0.11, len: 0.46, maxW: 0.22, pitch: 0.22, roll:  0.12 },
+          { t: 1.00, side:  0, yaw: 0.00, stalk: 0.09, len: 0.62, maxW: 0.28, pitch: 0.34, roll:  0.00 }
+        ]
+      }
+    ];
+
+    for (let bi = 0; bi < leafMeta.length; bi++) {
+      const br = leafMeta[bi];
+      const stalkRows = Math.max(20, Math.round(30 * sqrtS));
+      for (let i = 0; i < stalkRows; i++) {
+        const t = i / (stalkRows - 1);
+        const rad = lerp(0.022, 0.010, t);
+        const ring = i % 2 === 0 ? 0 : Math.PI;
+        pushGlyph(3, t, 0, 0, bi, rad, ring, -1, 0, 0, 0, -1, 0);
+      }
+
+      for (let li = 0; li < br.leaflets.length; li++) {
+        const lf = br.leaflets[li];
+        const petSteps = Math.max(3, Math.round(5 * sqrtS));
+        for (let p = 0; p < petSteps; p++) {
+          const pt = (p + 0.5) / petSteps;
+          pushGlyph(3, pt, lf.t, 0, bi, 0.010, 0, li, 0, 0, 0, li, 1);
+        }
+
+        const rowStep = 0.048 / sqrtS;
+        const colStep = 0.048 / sqrtS;
+        const lRows = Math.max(6, Math.round(lf.len / rowStep));
+        for (let r = 0; r < lRows; r++) {
+          const u = (r + 0.25) / lRows;
+          const baseEnv = safePow(Math.sin(Math.PI * safePow(u, 0.66)), 0.74);
+          const serration = 1.0 + 0.11 * Math.abs(((u * 6.5) % 1) - 0.5) * Math.sin(Math.PI * u);
+          const halfW = lf.maxW * baseEnv * serration;
+          const cols = Math.max(1, Math.round((halfW * 2) / colStep));
+          for (let c = 0; c < cols; c++) {
+            const s = cols === 1 ? 0 : (c / (cols - 1)) * 2 - 1;
+            pushGlyph(4, u, lf.t, s, bi, halfW, 0, li, 0, 0, 0, serration, baseEnv);
+          }
+        }
+      }
+    }
+
+    // 5. ROSE PETALS (50 denser petals, ~12-14% less outward flare for a fuller, tighter rose)
+    petalMeta = [];
+    for (let i = 0; i < PETAL_COUNT; i++) {
+      const k = i / (PETAL_COUNT - 1);
+      const turn = i * GOLDEN + (rng() - 0.5) * 0.085;
+      const lenScale = 0.93 + rng() * 0.14;
+      const baseLen = lerp(0.70, 1.44, safePow(k, 0.92)) * lenScale;
+      const spread = lerp(1.68, 0.69, safePow(k, 0.66)) * (0.93 + rng() * 0.14);
+      const r0 = 0.018 + 0.138 * safePow(k, 1.22);
+      const y0 = 0.16 - 0.22 * safePow(k, 0.92);
+      const leanMax = lerp(0.04, 0.84, safePow(k, 1.14)) + (rng() - 0.5) * 0.05;
+      const lipMax = lerp(0.16, 1.74, safePow(k, 1.08)) * (0.90 + rng() * 0.20);
+      const cupMax = lerp(0.84, 0.94, k) * (0.92 + rng() * 0.16);
+      const cupDecay = lerp(9.4, 4.2, k);
+      const rufflePhase = rng() * Math.PI * 2;
+      const swirlSeed = rng();
+
+      petalMeta.push({
+        k, turn, baseLen, spread, r0, y0, leanMax, lipMax, cupMax, cupDecay, rufflePhase, swirlSeed
+      });
+
+      const rowStep = 0.060 / sqrtS;
+      const rows = Math.max(9, Math.round(baseLen / rowStep));
+      for (let r = 0; r < rows; r++) {
+        const v = (r + 0.28) / rows;
+        const approxR = r0 + baseLen * v * lerp(0.14, 0.78, k);
+        const approxArc = Math.max(0.14, 2.0 * approxR * spread * lerp(0.64, 1.0, v));
+        const colDensity = lerp(0.064, 0.045, smooth(0.45, 0.98, v)) / sqrtS;
+        const cols = Math.max(3, Math.round(approxArc / colDensity));
+        for (let c = 0; c < cols; c++) {
+          const s = (c / (cols - 1)) * 2 - 1;
+          const edgeLen = 1.0 - 0.27 * safePow(Math.abs(s), 2.4);
+          pushGlyph(5, v, v, s, i, k, turn, edgeLen, 0, 0, 0, swirlSeed, 0);
+        }
+      }
+    }
+
+    totalGlyphs = list.length;
+    gPart = new Uint8Array(totalGlyphs);
+    gChar = new Uint8Array(totalGlyphs);
+    gU = new Float32Array(totalGlyphs);
+    gV = new Float32Array(totalGlyphs);
+    gS = new Float32Array(totalGlyphs);
+    gSub = new Uint16Array(totalGlyphs);
+    gSeed = new Float32Array(totalGlyphs);
+    gR0 = new Float32Array(totalGlyphs);
+    gTheta = new Float32Array(totalGlyphs);
+    gH = new Float32Array(totalGlyphs);
+    gNx0 = new Float32Array(totalGlyphs);
+    gNy0 = new Float32Array(totalGlyphs);
+    gNz0 = new Float32Array(totalGlyphs);
+    gAux1 = new Float32Array(totalGlyphs);
+    gAux2 = new Float32Array(totalGlyphs);
+
+    const outerCandidates = [];
+    for (let i = 0; i < totalGlyphs; i++) {
+      const it = list[i];
+      gPart[i] = it.part;
+      gChar[i] = it.charId;
+      gU[i] = it.u;
+      gV[i] = it.v;
+      gS[i] = it.s;
+      gSub[i] = it.sub;
+      gSeed[i] = it.seed;
+      gR0[i] = it.r0;
+      gTheta[i] = it.theta;
+      gH[i] = it.h;
+      gNx0[i] = it.nx0;
+      gNy0[i] = it.ny0;
+      gNz0[i] = it.nz0;
+      gAux1[i] = it.aux1;
+      gAux2[i] = it.aux2;
+      if (it.part === 5 && it.sub >= Math.floor(PETAL_COUNT * 0.56) && it.v > 0.68) {
+        outerCandidates.push(i);
+      }
+    }
+
+    particleCount = Math.max(120, Math.round(200 * scale));
+    pHomeIdx = new Int32Array(particleCount);
+    pSeed = new Float32Array(particleCount);
+    pSpeed = new Float32Array(particleCount);
+    pRadius = new Float32Array(particleCount);
+    pChar = new Uint8Array(particleCount);
+    for (let i = 0; i < particleCount; i++) {
+      pHomeIdx[i] = outerCandidates[(rng() * outerCandidates.length) | 0];
+      pSeed[i] = rng();
+      pSpeed[i] = 0.24 + rng() * 0.26;
+      pRadius[i] = 0.10 + rng() * 0.50;
+      pChar[i] = nextCharId();
+    }
+
+    const bufCap = totalGlyphs + particleCount;
+    bX = new Float32Array(bufCap);
+    bY = new Float32Array(bufCap);
+    bZ = new Float32Array(bufCap);
+    bPal = new Uint8Array(bufCap);
+    bAlpha = new Float32Array(bufCap);
+    bSize = new Float32Array(bufCap);
+    bGlow = new Uint8Array(bufCap);
+    drawOrder = new Int32Array(bufCap);
+  }
+
+  function evalPetalGrid(pm, localOpen, curlOpen, breath, time) {
+    const lean = pm.leanMax * lerp(0.32, 1.0, localOpen) + breath * 0.026 * pm.k;
+    const leanEff = lean * (1.0 - 0.24 * lean);
+    const k = pm.k;
+
+    for (let si = 0; si < PROF_NS; si++) {
+      const s = (si / (PROF_NS - 1)) * 2 - 1;
+      const absS = Math.abs(s);
+      const len = pm.baseLen * (1.0 - 0.27 * safePow(absS, 2.4));
+      const step = len / (PROF_NV - 1);
+      const edgeFlare = 0.58 + 0.72 * safePow(absS, 1.55);
+
+      let rad = pm.r0;
+      let y = pm.y0;
+
+      for (let vi = 0; vi < PROF_NV; vi++) {
+        const v = vi / (PROF_NV - 1);
+        const cup = pm.cupMax * Math.exp(-v * pm.cupDecay);
+        const lipRaw = safePow(smooth(0.47, 1.0, v), 1.15) * pm.lipMax * edgeFlare * curlOpen;
+        const lip = 1.66 * Math.tanh(lipRaw / 1.66);
+        const tuck = 0.27 * (1.0 - k * 0.85) * smooth(0.34, 0.85, v) * (1.0 - 0.45 * absS) * (1.0 - 0.48 * curlOpen);
+        const ang = leanEff + cup + lip - tuck;
+
+        if (vi > 0) {
+          rad += step * Math.sin(ang);
+          y += step * Math.cos(ang);
+        }
+
+        const belly = 0.125 * (1.0 - s * s) * Math.sin(Math.PI * safePow(v, 0.72)) * (0.45 + 0.55 * k);
+        const helical = -0.042 * s * smooth(0.08, 0.75, v) * (1.0 - 0.22 * k);
+        const ruffle = Math.sin(5.2 * s + 9.4 * k + pm.rufflePhase + 0.55 * time) * safePow(v, 2.5) * (0.28 + 0.72 * k);
+
+        const rr = Math.max(0.015, rad + belly + helical + ruffle * 0.040);
+        const yy = y + ruffle * 0.028;
+        const spreadNow = pm.spread * lerp(0.86, 1.0, localOpen);
+        const az = pm.turn + s * spreadNow;
+
+        const idx = si * PROF_NV + vi;
+        pR[idx] = rr;
+        pY[idx] = yy;
+        pAz[idx] = az;
+        pPx[idx] = rr * Math.cos(az);
+        pPy[idx] = yy;
+        pPz[idx] = rr * Math.sin(az);
+      }
+    }
+  }
+
+  function samplePetal(s, v, out) {
+    const fs = clamp((s * 0.5 + 0.5) * (PROF_NS - 1), 0, PROF_NS - 1.0001);
+    const fv = clamp(v * (PROF_NV - 1), 0, PROF_NV - 1.0001);
+    const si = fs | 0;
+    const vi = fv | 0;
+    const us = fs - si;
+    const uv = fv - vi;
+
+    const i00 = si * PROF_NV + vi;
+    const i10 = i00 + PROF_NV;
+    const i01 = i00 + 1;
+    const i11 = i10 + 1;
+
+    const w00 = (1 - us) * (1 - uv);
+    const w10 = us * (1 - uv);
+    const w01 = (1 - us) * uv;
+    const w11 = us * uv;
+
+    out.x = pPx[i00] * w00 + pPx[i10] * w10 + pPx[i01] * w01 + pPx[i11] * w11;
+    out.y = pPy[i00] * w00 + pPy[i10] * w10 + pPy[i01] * w01 + pPy[i11] * w11;
+    out.z = pPz[i00] * w00 + pPz[i10] * w10 + pPz[i01] * w01 + pPz[i11] * w11;
+
+    const dsx = (pPx[i10] - pPx[i00]) * (1 - uv) + (pPx[i11] - pPx[i01]) * uv;
+    const dsy = (pPy[i10] - pPy[i00]) * (1 - uv) + (pPy[i11] - pPy[i01]) * uv;
+    const dsz = (pPz[i10] - pPz[i00]) * (1 - uv) + (pPz[i11] - pPz[i01]) * uv;
+
+    const dvx = (pPx[i01] - pPx[i00]) * (1 - us) + (pPx[i11] - pPx[i10]) * us;
+    const dvy = (pPy[i01] - pPy[i00]) * (1 - us) + (pPy[i11] - pPy[i10]) * us;
+    const dvz = (pPz[i01] - pPz[i00]) * (1 - us) + (pPz[i11] - pPz[i10]) * us;
+
+    let nx = dsy * dvz - dsz * dvy;
+    let ny = dsz * dvx - dsx * dvz;
+    let nz = dsx * dvy - dsy * dvx;
+    const nlen = Math.hypot(nx, ny, nz);
+    if (nlen > 1e-6) {
+      nx /= nlen;
+      ny /= nlen;
+      nz /= nlen;
+    } else {
+      nx = 0; ny = 1; nz = 0;
+    }
+    out.nx = nx;
+    out.ny = ny;
+    out.nz = nz;
+  }
+
+  let vw = 390;
+  let vh = 844;
+  let dpr = 1;
+  let centerX = 195;
+  let centerY = 360;
+  let fovScale = 112;
+  let baseGlyphPx = 7.6;
+  let builtBudget = 0;
+
+  let yaw = -0.22;
+  let pitch = 0.50;
+  let velYaw = 0;
+  let velPitch = 0;
+  let isDragging = false;
+  let activePointerId = null;
+  let downX = 0, downY = 0, lastX = 0, lastY = 0, downTime = 0, movedDist = 0;
+  let lastInteractTime = -10;
+  let autoSpinWeight = 1;
+
+  let cycleTime = 0;
+  let globalTime = 0;
+  let lastNow = performance.now();
+  let lastStageIdx = -1;
+
+  const keysHeld = new Set();
+
+  function updateLayout() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    canvas.width = Math.max(1, Math.round(vw * dpr));
+    canvas.height = Math.max(1, Math.round(vh * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    glowCanvas.width = Math.max(64, Math.round(vw * 0.25));
+    glowCanvas.height = Math.max(64, Math.round(vh * 0.25));
+
+    const headerRect = hudTop.getBoundingClientRect();
+    const panelRect = codePanel.getBoundingClientRect();
+    const topSafe = headerRect.bottom + 8;
+    const bottomSafe = Math.max(topSafe + 160, panelRect.top - 8);
+    const availH = bottomSafe - topSafe;
+
+    centerX = vw * 0.5;
+    centerY = topSafe + availH * 0.51;
+    fovScale = Math.min(vw * 0.285, availH * 0.272);
+    baseGlyphPx = clamp(fovScale * 0.077, 6.6, 11.8);
+
+    const areaNorm = clamp((vw * vh - 320000) / (1280 * 720 - 320000), 0, 1);
+    const desired = Math.round(8400 + areaNorm * 4600);
+    if (Math.abs(desired - builtBudget) > 650 || builtBudget === 0) {
+      builtBudget = desired;
+      buildRoseGeometry(desired);
+    }
+  }
+
+  function restartAnimation() {
+    cycleTime = 0;
+    lastStageIdx = -1;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    isDragging = true;
+    canvas.classList.add("dragging");
+    downX = lastX = e.clientX;
+    downY = lastY = e.clientY;
+    downTime = performance.now();
+    movedDist = 0;
+    velYaw = 0;
+    velPitch = 0;
+    lastInteractTime = globalTime;
+    autoSpinWeight = 0;
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!isDragging || e.pointerId !== activePointerId) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    movedDist += Math.hypot(dx, dy);
+
+    const sens = 0.0085;
+    yaw += dx * sens;
+    pitch = clamp(pitch + dy * sens, PITCH_MIN, PITCH_MAX);
+    velYaw = lerp(velYaw, dx * sens * 58, 0.52);
+    velPitch = lerp(velPitch, dy * sens * 58, 0.52);
+    lastInteractTime = globalTime;
+  });
+
+  function endPointer(e) {
+    if (e.pointerId !== activePointerId) return;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+    const elapsed = performance.now() - downTime;
+    if (movedDist < 9 && elapsed < 420) {
+      restartAnimation();
+    }
+    isDragging = false;
+    activePointerId = null;
+    canvas.classList.remove("dragging");
+    lastInteractTime = globalTime;
+  }
+
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  canvas.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "r" || e.key === "R") {
+      restartAnimation();
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      keysHeld.add(e.key);
+      lastInteractTime = globalTime;
+      autoSpinWeight = 0;
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keysHeld.delete(e.key);
+  });
+
+  window.addEventListener("resize", updateLayout);
+
+  const L1x = 0.30, L1y = 0.78, L1z = 0.55;
+  const L2x = -0.52, L2y = 0.50, L2z = -0.69;
+
+  const tmpS = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 };
+
+  function updatePanelUI(progress, drawn) {
+    const frameNum = Math.round(clamp(progress, 0, 1) * TOTAL_FRAMES);
+    frameReadout.textContent = `frame ${String(frameNum).padStart(3, "0")}/${TOTAL_FRAMES}`;
+    progressFill.style.width = `${(clamp(progress, 0, 1) * 100).toFixed(1)}%`;
+    glyphReadout.textContent = `${drawn.toLocaleString("en-US")} glyphs`;
+
+    let stIdx = STAGES.length - 1;
+    for (let i = 0; i < STAGES.length; i++) {
+      if (progress <= STAGES[i].end) {
+        stIdx = i;
+        break;
+      }
+    }
+    if (stIdx !== lastStageIdx) {
+      lastStageIdx = stIdx;
+      const st = STAGES[stIdx];
+      fnLabel.textContent = st.fn;
+      fnLabel.className = st.green ? "fn-name green" : "fn-name";
+      statusDot.className = st.green ? "status-dot green" : "status-dot";
+      stageLabel.textContent = st.label;
+      for (let i = 0; i < codeLineEls.length; i++) {
+        if (i === st.id) {
+          codeLineEls[i].className = st.green ? "code-line active green" : "code-line active";
+        } else {
+          codeLineEls[i].className = "code-line";
+        }
+      }
+    }
+  }
+
+  function evalBranch(br, t, extend, out) {
+    const te = t * extend;
+    const horiz = br.branchLen * te;
+    const up = br.branchLen * (br.archUp * Math.sin(te * 2.15) - br.droop * te * te);
+    const dx = Math.cos(br.az);
+    const dz = Math.sin(br.az);
+    out.x = horiz * dx;
+    out.y = up;
+    out.z = horiz * dz;
+  }
+
+  function renderFrame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
+    lastNow = now;
+    globalTime += dt;
+    cycleTime = Math.min(CYCLE_SECONDS + 9999, cycleTime + dt);
+
+    const keySpeed = 1.65;
+    if (keysHeld.size > 0) {
+      if (keysHeld.has("ArrowLeft"))  yaw -= keySpeed * dt;
+      if (keysHeld.has("ArrowRight")) yaw += keySpeed * dt;
+      if (keysHeld.has("ArrowUp"))    pitch = clamp(pitch - keySpeed * 0.85 * dt, PITCH_MIN, PITCH_MAX);
+      if (keysHeld.has("ArrowDown"))  pitch = clamp(pitch + keySpeed * 0.85 * dt, PITCH_MIN, PITCH_MAX);
+      lastInteractTime = globalTime;
+    }
+
+    if (!isDragging && keysHeld.size === 0) {
+      yaw += velYaw * dt;
+      pitch = clamp(pitch + velPitch * dt, PITCH_MIN, PITCH_MAX);
+      const decay = Math.pow(0.055, dt);
+      velYaw *= decay;
+      velPitch *= decay;
+      if (Math.abs(velYaw) < 0.001) velYaw = 0;
+      if (Math.abs(velPitch) < 0.001) velPitch = 0;
+
+      const idle = globalTime - lastInteractTime;
+      if (idle > AUTO_ROTATE_DELAY) {
+        autoSpinWeight = Math.min(1, autoSpinWeight + dt * 0.9);
+        yaw += AUTO_ROTATE_SPEED * autoSpinWeight * dt;
+      }
+    }
+
+    const p = clamp(cycleTime / CYCLE_SECONDS, 0, 1);
+    const stemProg = smooth(0.0, 0.145, p);
+    const leafProg = smooth(0.115, 0.285, p);
+    const sepalProg = smooth(0.18, 0.34, p);
+    const budGather = smooth(0.24, 0.44, p);
+    const shadowReveal = smooth(0.42, 0.57, p);
+    const bloomGlobal = smooth(0.46, 0.81, p);
+    const particleActive = smooth(0.66, 0.86, p);
+    const glowStrength = smooth(0.22, 0.92, p);
+
+    const sway = 0.030 * Math.sin(0.75 * globalTime) * smooth(0.2, 0.9, p);
+    const breath = (0.35 + 0.65 * bloomGlobal) * (0.26 * Math.sin(1.25 * globalTime));
+
+    const targetY = lerp(-0.46, 0.18, smooth(0.32, 1.32, pitch));
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+    bucketCounts.fill(0);
+    activeCount = 0;
+
+    const stemCutY = lerp(-2.20, 0.07, stemProg);
+    const leafTmp = { x: 0, y: 0, z: 0 };
+    let currentPetal = -1;
+    let petalVis = 0;
+    let petalGather = 0;
+    let petalLocalOpen = 0;
+    let petalCurlOpen = 0;
+
+    for (let i = 0; i < totalGlyphs; i++) {
+      const part = gPart[i];
+      let wx = 0, wy = 0, wz = 0;
+      let nx = 0, ny = 1, nz = 0;
+      let alpha = 1.0;
+      let palIdx = 0;
+      let sizeMul = 1.0;
+      let glowFlag = 0;
+
+      if (part === 0) {
+        const y = gH[i];
+        if (y > stemCutY) continue;
+        const rad = gR0[i];
+        const th = gTheta[i];
+        const cx = stemX(y, sway);
+        const cz = stemZ(y, sway);
+        wx = cx + rad * Math.cos(th);
+        wy = y;
+        wz = cz + rad * Math.sin(th);
+        nx = gNx0[i]; ny = gNy0[i]; nz = gNz0[i];
+
+        const frontFade = smooth(stemCutY, stemCutY - 0.14, y);
+        const isTip = y > stemCutY - 0.085 && stemProg < 0.99;
+        alpha = frontFade * 0.96;
+        if (isTip) {
+          wy += (1 - frontFade) * -0.05;
+          glowFlag = 1;
+        }
+
+        const d1 = nx * L1x + ny * L1y + nz * L1z;
+        const d2 = nx * L2x + ny * L2y + nz * L2z;
+        const headShade = 1.0 - 0.34 * smooth(-0.24, 0.04, y);
+        let shade = (0.28 + 0.56 * Math.max(0, d1) + 0.24 * Math.max(0, d2)) * headShade;
+        if (isTip) shade = Math.min(1, shade + 0.42);
+        palIdx = GREEN_BASE + clamp((shade * (GREEN_COUNT - 1)) | 0, 0, GREEN_COUNT - 1);
+        sizeMul = 0.86 + 0.16 * smooth(-0.24, 0.02, y);
+      } else if (part === 1) {
+        const ti = gSub[i];
+        const th = thornMeta[ti];
+        if (th.y > stemCutY - 0.04) continue;
+        const appear = smooth(th.y + 0.04, th.y + 0.16, stemCutY);
+        if (appear <= 0.01) continue;
+
+        const u = gU[i] * appear;
+        const s = gS[i];
+        const baseRad = stemRadius(th.y) - 0.008;
+        const cx = stemX(th.y, sway);
+        const cz = stemZ(th.y, sway);
+        const ca = Math.cos(th.theta), sa = Math.sin(th.theta);
+        const tx = -sa, tz = ca;
+
+        const outDist = baseRad + th.len * safePow(u, 0.92);
+        const hookY = -0.052 * u * u + (1 - u) * th.baseH * 0.5 * (s * 0.65);
+        const sideW = (1 - u) * th.halfW * s;
+
+        wx = cx + ca * outDist + tx * sideW;
+        wy = th.y + hookY;
+        wz = cz + sa * outDist + tz * sideW;
+        nx = ca; ny = 0.32; nz = sa;
+        const d1 = nx * L1x + ny * L1y + nz * L1z;
+        const shade = clamp(0.28 + 0.52 * Math.max(0, d1) + 0.28 * u, 0, 1);
+        palIdx = THORN_BASE + clamp((shade * (THORN_COUNT - 1)) | 0, 0, THORN_COUNT - 1);
+        alpha = appear * 0.95;
+        sizeMul = lerp(0.84, 0.64, u);
+      } else if (part === 2) {
+        if (sepalProg <= 0.01) continue;
+        const si = gSub[i];
+        const sp = sepalMeta[si];
+        const v = gV[i];
+        const s = gS[i];
+        const localProg = smooth(0, 1, sepalProg * 1.15 - si * 0.04);
+        if (v > localProg + 0.02) continue;
+
+        const cx = stemX(-0.01, sway);
+        const cz = stemZ(-0.01, sway);
+        const baseR = stemRadius(-0.02) * 0.86;
+        const ca = Math.cos(sp.az), sa = Math.sin(sp.az);
+        const tx = -sa, tz = ca;
+
+        const unfold = smooth(0.15, 0.9, bloomGlobal * 0.7 + localProg * 0.5);
+        const tilt = lerp(0.45, sp.openTilt, unfold);
+        const ang = tilt + sp.curl * v * v;
+        const dist = sp.len * v;
+        const outR = baseR + dist * Math.sin(ang);
+        const upY = -0.02 + dist * Math.cos(ang);
+        const halfW = gAux1[i] * gAux2[i];
+        const cup = 0.03 * s * s * (1 - v);
+
+        wx = cx + ca * outR + tx * (s * halfW);
+        wy = upY + cup;
+        wz = cz + sa * outR + tz * (s * halfW);
+
+        nx = ca * Math.cos(ang) * 0.7 + tx * s * 0.25;
+        ny = Math.sin(ang) * 0.85;
+        nz = sa * Math.cos(ang) * 0.7 + tz * s * 0.25;
+
+        const d1 = nx * L1x + ny * L1y + nz * L1z;
+        const d2 = nx * L2x + ny * L2y + nz * L2z;
+        const shade = clamp(0.24 + 0.48 * Math.max(0, d1) + 0.24 * Math.max(0, d2) + 0.22 * v, 0, 1);
+        palIdx = GREEN_BASE + clamp((shade * (GREEN_COUNT - 1)) | 0, 0, GREEN_COUNT - 1);
+        alpha = smooth(localProg + 0.02, localProg - 0.14, v) * 0.96;
+        sizeMul = lerp(0.84, 0.72, v);
+      } else if (part === 3) {
+        const bi = gSub[i];
+        const br = leafMeta[bi];
+        const lp = clamp((leafProg - br.delay) / 0.72, 0, 1);
+        if (lp <= 0.01) continue;
+        const extend = smooth(0.0, 0.56, lp);
+        const cx = stemX(br.yAttach, sway);
+        const cz = stemZ(br.yAttach, sway);
+
+        if (gAux2[i] === 0) {
+          const t = gU[i];
+          if (t > extend) continue;
+          evalBranch(br, t, 1.0, leafTmp);
+          const rad = gR0[i];
+          const th = gTheta[i];
+          wx = cx + leafTmp.x + rad * Math.cos(th);
+          wy = br.yAttach + leafTmp.y + rad * Math.sin(th) * 0.7;
+          wz = cz + leafTmp.z + rad * Math.sin(th);
+          nx = Math.cos(th); ny = 0.45; nz = Math.sin(th);
+          alpha = smooth(extend, extend - 0.12, t) * 0.95;
+        } else {
+          const li = gH[i] | 0;
+          const lf = br.leaflets[li];
+          if (extend < lf.t * 0.92) continue;
+          const unfurl = smooth(lf.t * 0.45, Math.min(1, lf.t * 0.45 + 0.48), lp);
+          const pt = gU[i] * unfurl;
+          evalBranch(br, lf.t, 1.0, leafTmp);
+          const lAz = br.az + lf.side * lf.yaw;
+          const dx = Math.cos(lAz), dz = Math.sin(lAz);
+          wx = cx + leafTmp.x + dx * lf.stalk * pt;
+          wy = br.yAttach + leafTmp.y + 0.01 * pt;
+          wz = cz + leafTmp.z + dz * lf.stalk * pt;
+          nx = 0; ny = 1; nz = 0;
+          alpha = unfurl * 0.95;
+        }
+        const d1 = nx * L1x + ny * L1y + nz * L1z;
+        const shade = clamp(0.28 + 0.48 * Math.max(0, d1), 0, 1);
+        palIdx = GREEN_BASE + clamp((shade * (GREEN_COUNT - 1)) | 0, 0, GREEN_COUNT - 1);
+        sizeMul = 0.76;
+      } else if (part === 4) {
+        const bi = gSub[i];
+        const br = leafMeta[bi];
+        const lp = clamp((leafProg - br.delay) / 0.72, 0, 1);
+        if (lp <= 0.01) continue;
+        const li = gH[i] | 0;
+        const lf = br.leaflets[li];
+        const unfurl = smooth(lf.t * 0.45, Math.min(1, lf.t * 0.45 + 0.50), lp);
+        if (unfurl <= 0.02) continue;
+
+        const u = gU[i];
+        if (u > unfurl + 0.06) continue;
+        const s = gS[i];
+        const halfW = gR0[i];
+
+        const cx = stemX(br.yAttach, sway);
+        const cz = stemZ(br.yAttach, sway);
+        evalBranch(br, lf.t, 1.0, leafTmp);
+
+        const lAz = br.az + lf.side * lf.yaw;
+        const dx = Math.cos(lAz), dz = Math.sin(lAz);
+        const sx = -dz, sz = dx;
+
+        const foldPitch = lerp(0.88, lf.pitch, unfurl);
+        const along = u * lf.len * lerp(0.35, 1.0, unfurl);
+        const archY = Math.sin(foldPitch) * along - 0.16 * u * u * lf.len;
+        const reach = Math.cos(foldPitch) * along;
+        const midFold = 0.036 * Math.abs(s) * Math.sin(Math.PI * u);
+        const sideOffset = s * halfW * lerp(0.3, 1.0, unfurl);
+
+        const baseX = cx + leafTmp.x + dx * lf.stalk;
+        const baseY = br.yAttach + leafTmp.y;
+        const baseZ = cz + leafTmp.z + dz * lf.stalk;
+
+        wx = baseX + dx * reach + sx * sideOffset;
+        wy = baseY + archY + midFold + lf.roll * sideOffset;
+        wz = baseZ + dz * reach + sz * sideOffset;
+
+        nx = sx * s * 0.28 + dx * 0.32 * u;
+        ny = 0.90;
+        nz = sz * s * 0.28 + dz * 0.32 * u;
+        const nl = Math.hypot(nx, ny, nz);
+        nx /= nl; ny /= nl; nz /= nl;
+
+        const d1 = nx * L1x + ny * L1y + nz * L1z;
+        const d2 = nx * L2x + ny * L2y + nz * L2z;
+        const midrib = 1.0 - 0.18 * (1.0 - Math.abs(s));
+        const edgeRim = 0.16 * smooth(0.65, 1.0, Math.abs(s)) * gAux1[i];
+        const shade = clamp((0.20 + 0.56 * Math.max(0, d1) + 0.22 * Math.max(0, d2)) * midrib + edgeRim + 0.12 * u, 0, 1);
+        palIdx = GREEN_BASE + clamp((shade * (GREEN_COUNT - 1)) | 0, 0, GREEN_COUNT - 1);
+        alpha = smooth(unfurl + 0.06, unfurl - 0.12, u) * 0.95;
+        sizeMul = lerp(0.84, 0.72, u * 0.5);
+        if (u > 0.85 && shade > 0.72) glowFlag = 1;
+      } else {
+        // part === 5: PARAMETRIC 3D ROSE PETAL
+        const pi = gSub[i];
+        if (pi !== currentPetal) {
+          currentPetal = pi;
+          const pm = petalMeta[pi];
+          petalGather = smooth(0.0, 0.62, budGather * 1.15 - pm.k * 0.34);
+          petalVis = smooth(0.0, 0.22, budGather * 1.25 - pm.k * 0.28);
+          petalLocalOpen = smooth(0.0, 0.66, bloomGlobal - 0.14 * pm.k);
+          petalCurlOpen = smooth(0.0, 0.58, bloomGlobal - 0.42 * pm.k);
+          if (petalVis > 0.01) {
+            evalPetalGrid(pm, petalLocalOpen, petalCurlOpen, breath, globalTime);
+          }
+        }
+        if (petalVis <= 0.01) continue;
+
+        const pm = petalMeta[pi];
+        const v = gV[i];
+        const s = gS[i];
+        samplePetal(s, v, tmpS);
+
+        const headCx = stemX(0.02, sway);
+        const headCz = stemZ(0.02, sway);
+        wx = headCx + tmpS.x;
+        wy = tmpS.y;
+        wz = headCz + tmpS.z;
+
+        if (petalGather < 0.999) {
+          const scatter = 1.0 - petalGather;
+          const scPow = scatter * scatter;
+          const swAng = gAux1[i] * Math.PI * 2 + scatter * 3.4 + pm.turn * 0.5;
+          const swR = scPow * (0.45 + 1.15 * gSeed[i]);
+          wx += Math.cos(swAng) * swR;
+          wy += scPow * (0.35 + 1.25 * gSeed[i]) - scatter * 0.14 * (1 - v);
+          wz += Math.sin(swAng) * swR;
+        }
+
+        nx = tmpS.nx;
+        ny = tmpS.ny;
+        nz = tmpS.nz;
+
+        const nrz = -nx * sinY + nz * cosY;
+        const nzc = ny * sinP + nrz * cosP;
+
+        let fnx = nx, fny = ny, fnz = nz;
+        let backside = false;
+        if (nzc < 0) {
+          fnx = -nx; fny = -ny; fnz = -nz;
+          backside = true;
+        }
+
+        const d1 = Math.max(0, fnx * L1x + fny * L1y + fnz * L1z);
+        const d2 = Math.max(0, fnx * L2x + fny * L2y + fnz * L2z);
+        const upDot = Math.max(0, fny);
+
+        const aoDepth = smooth(0.0, 0.74, v);
+        const layerAO = lerp(0.15, 1.0, aoDepth);
+        const edgeShadow = lerp(0.84, 1.0, smooth(-1.0, 0.85, s));
+        const rimLip = safePow(smooth(0.68, 1.0, v), 1.45) * (0.36 + 0.54 * pm.k) * lerp(0.50, 1.0, petalCurlOpen);
+        const coreGlow = (1.0 - pm.k) * smooth(0.56, 1.0, v) * 0.14;
+
+        const baseShade = (0.13 + 0.48 * d1 + 0.19 * d2 + 0.18 * upDot) * (backside ? 0.78 : 1.0) * edgeShadow;
+        const aoMix = lerp(0.54, layerAO, shadowReveal);
+        let shade = baseShade * aoMix + rimLip * 0.30 + coreGlow;
+
+        if (v > 0.88) shade += 0.07 * (0.35 + 0.65 * pm.k);
+        shade = clamp(shade, 0.02, 0.96);
+
+        const heartTint = 0.09 * (1.0 - pm.k) * (1.0 - v);
+        palIdx = ROSE_BASE + clamp(((shade - heartTint) * (ROSE_COUNT - 1)) | 0, 0, ROSE_COUNT - 1);
+        alpha = petalVis * lerp(0.48, 0.99, petalGather);
+        sizeMul = lerp(0.84, 1.04, smooth(0.2, 0.95, v));
+
+        if (shade > 0.82 && petalGather > 0.4) {
+          glowFlag = 1;
+        } else if (petalGather < 0.7 && gSeed[i] > 0.80) {
+          glowFlag = 1;
+        }
+      }
+
+      const dy = wy - targetY;
+      const rx = wx * cosY + wz * sinY;
+      const rz = -wx * sinY + wz * cosY;
+      const ry = dy * cosP - rz * sinP;
+      const zCam = dy * sinP + rz * cosP;
+      if (zCam >= CAM_DIST - 0.8) continue;
+
+      const persp = CAM_DIST / (CAM_DIST - zCam);
+      const sx = centerX + rx * fovScale * persp;
+      const sy = centerY - ry * fovScale * persp;
+      if (sx < -24 || sx > vw + 24 || sy < -24 || sy > vh + 24) continue;
+
+      const idx = activeCount++;
+      bX[idx] = sx;
+      bY[idx] = sy;
+      bZ[idx] = zCam;
+      bPal[idx] = palIdx;
+      bAlpha[idx] = alpha;
+      bSize[idx] = baseGlyphPx * persp * sizeMul;
+      bGlow[idx] = (glowFlag << 7) | gChar[i];
+
+      const bucket = clamp(((zCam - Z_MIN) * INV_Z_SPAN) | 0, 0, BUCKETS - 1);
+      bucketCounts[bucket]++;
+    }
+
+    // 6. Floating drifting name glyphs
+    if (particleActive > 0.01) {
+      const headCx = stemX(0.02, sway);
+      const headCz = stemZ(0.02, sway);
+      for (let i = 0; i < particleCount; i++) {
+        const phase = (globalTime * pSpeed[i] + pSeed[i]) % 1.0;
+        const fade = Math.sin(phase * Math.PI) * particleActive;
+        if (fade < 0.04) continue;
+
+        const home = pHomeIdx[i];
+        const pm = petalMeta[gSub[home]];
+        const az = pm.turn + gS[home] * pm.spread * 0.9;
+        const hr = 0.94 + 0.38 * pRadius[i];
+        const hy = 0.25 + 0.50 * gV[home];
+
+        const curl = globalTime * 0.55 + pSeed[i] * 12.0;
+        const wx = headCx + Math.cos(az) * hr + Math.sin(curl) * 0.26 + phase * Math.cos(az) * 0.62;
+        const wy = hy + phase * (1.16 + 0.52 * pRadius[i]);
+        const wz = headCz + Math.sin(az) * hr + Math.cos(curl * 0.9) * 0.26 + phase * Math.sin(az) * 0.62;
+
+        const dy = wy - targetY;
+        const rx = wx * cosY + wz * sinY;
+        const rz = -wx * sinY + wz * cosY;
+        const ry = dy * cosP - rz * sinP;
+        const zCam = dy * sinP + rz * cosP;
+        if (zCam >= CAM_DIST - 0.8) continue;
+
+        const persp = CAM_DIST / (CAM_DIST - zCam);
+        const sx = centerX + rx * fovScale * persp;
+        const sy = centerY - ry * fovScale * persp;
+        if (sx < -24 || sx > vw + 24 || sy < -24 || sy > vh + 24) continue;
+
+        const idx = activeCount++;
+        bX[idx] = sx;
+        bY[idx] = sy;
+        bZ[idx] = zCam;
+        const pShade = clamp(0.56 + 0.32 * (1 - phase), 0, 0.92);
+        bPal[idx] = ROSE_BASE + clamp((pShade * (ROSE_COUNT - 1)) | 0, 0, ROSE_COUNT - 1);
+        bAlpha[idx] = fade * 0.88;
+        bSize[idx] = baseGlyphPx * persp * (0.76 + 0.34 * (1 - phase));
+        bGlow[idx] = (1 << 7) | pChar[i];
+
+        const bucket = clamp(((zCam - Z_MIN) * INV_Z_SPAN) | 0, 0, BUCKETS - 1);
+        bucketCounts[bucket]++;
+      }
+    }
+
+    let sum = 0;
+    for (let b = 0; b < BUCKETS; b++) {
+      bucketOffsets[b] = sum;
+      bucketCursor[b] = sum;
+      sum += bucketCounts[b];
+    }
+    for (let i = 0; i < activeCount; i++) {
+      const bucket = clamp(((bZ[i] - Z_MIN) * INV_Z_SPAN) | 0, 0, BUCKETS - 1);
+      drawOrder[bucketCursor[bucket]++] = i;
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, vw, vh);
+
+    if (glowStrength > 0.01) {
+      const hy = 0.25 - targetY;
+      const hRy = hy * cosP;
+      const hSc = fovScale * (CAM_DIST / (CAM_DIST - hy * sinP));
+      const gx = centerX;
+      const gy = centerY - hRy * hSc;
+      const gr = fovScale * lerp(1.05, 2.20, bloomGlobal);
+      const aura = ctx.createRadialGradient(gx, gy, gr * 0.04, gx, gy, gr);
+      aura.addColorStop(0.0, `rgba(235, 36, 110, ${(0.12 * glowStrength).toFixed(3)})`);
+      aura.addColorStop(0.45, `rgba(155, 12, 68, ${(0.06 * glowStrength).toFixed(3)})`);
+      aura.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    const gw = glowCanvas.width;
+    const gh = glowCanvas.height;
+    const gsx = gw / vw;
+    const gsy = gh / vh;
+    glowCtx.clearRect(0, 0, gw, gh);
+
+    ctx.imageSmoothingEnabled = true;
+    glowCtx.imageSmoothingEnabled = true;
+    const cellAspect = CELL_W / CELL_H;
+    let lastAlphaQ = -1;
+
+    for (let oi = 0; oi < activeCount; oi++) {
+      const idx = drawOrder[oi];
+      const a = bAlpha[idx];
+      if (a < 0.025) continue;
+
+      const aq = (a * 20) | 0;
+      if (aq !== lastAlphaQ) {
+        lastAlphaQ = aq;
+        ctx.globalAlpha = aq * 0.05;
+      }
+
+      const packed = bGlow[idx];
+      const charId = packed & 0x7F;
+      const palRow = bPal[idx];
+      const h = bSize[idx];
+      const w = h * cellAspect;
+      const dx = bX[idx] - w * 0.5;
+      const dy = bY[idx] - h * 0.5;
+      const sx = charId * CELL_W;
+      const sy = palRow * CELL_H;
+
+      ctx.drawImage(atlas, sx, sy, CELL_W, CELL_H, dx, dy, w, h);
+
+      if ((packed & 0x80) !== 0 && glowStrength > 0.05) {
+        glowCtx.globalAlpha = a * 0.34;
+        glowCtx.drawImage(atlas, sx, sy, CELL_W, CELL_H, dx * gsx, dy * gsy, w * gsx * 1.35, h * gsy * 1.35);
+      }
+    }
+
+    if (glowStrength > 0.05) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.14 * glowStrength;
+      ctx.drawImage(glowCanvas, 0, 0, gw, gh, -2, -2, vw + 4, vh + 4);
+      ctx.globalAlpha = 0.08 * glowStrength;
+      ctx.drawImage(glowCanvas, 0, 0, gw, gh, -4, -4, vw + 8, vh + 8);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+    }
+
+    updatePanelUI(p, activeCount);
+    requestAnimationFrame(renderFrame);
+  }
+
+  updateLayout();
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
+

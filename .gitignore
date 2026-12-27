@@ -1,0 +1,17 @@
+# Secrets & environment files
+.env*
+!.env.example
+.secrets/
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
